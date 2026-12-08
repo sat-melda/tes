@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CRUD Google Sheets (GitHub Pages)</title>
+  <title>CRUD Data User (Google Sheets)</title>
   <style>
-    body { font-family: Arial, sans-serif; max-width: 900px; margin: 28px auto; padding: 0 16px; background: #f8fafc; color: #0f172a; }
+    body { font-family: Arial, sans-serif; max-width: 920px; margin: 28px auto; padding: 0 16px; background: #f8fafc; color: #0f172a; }
     .card { background: #fff; padding: 18px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 20px; }
     .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
     input, select, button { padding: 9px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 14px; }
@@ -14,8 +14,11 @@
     button:hover { background: #1d4ed8; }
     button:disabled { opacity: 0.6; cursor: not-allowed; }
     button.secondary { background: #64748b; }
+    button.secondary:hover { background: #475569; }
     button.danger { background: #dc2626; }
+    button.danger:hover { background: #b91c1c; }
     button.edit { background: #059669; }
+    button.edit:hover { background: #047857; }
     table { width: 100%; border-collapse: collapse; background: #fff; }
     th, td { border: 1px solid #e2e8f0; padding: 10px; text-align: left; }
     th { background: #f1f5f9; }
@@ -23,12 +26,12 @@
   </style>
 </head>
 <body>
-  <h2>Manajemen Data Google Sheets</h2>
+  <h2>Manajemen Data User (Google Sheets)</h2>
 
   <div class="card">
     <label for="apiUrl"><strong>Apps Script Web App URL:</strong></label>
     <div class="row" style="margin-top: 6px; margin-bottom: 0;">
-      <input id="apiUrl" type="text" placeholder="https://script.google.com/macros/s/AKfycb.../exec" />
+      <input id="apiUrl" type="text" placeholder="https://script.google.com/macros/s/.../exec" />
       <button type="button" onclick="loadData()">Muat Data</button>
     </div>
     <div id="statusMsg" class="status">Masukkan Web App URL lalu klik Muat Data.</div>
@@ -73,8 +76,9 @@
   </div>
 
   <script>
-    const DEFAULT_API_URL = 'https://script.google.com/a/macros/sat.co.id/s/AKfycbzTAnPTQa_IvelVjUHc08XcXTh26biH_tXfTSxMEmP39bvbVUQs6opZvQ3BRLdWqlwUaA/exec'; // Opsional: isi URL /exec di sini
+    const DEFAULT_API_URL = ''; // Opsional: isi URL Web App /exec di sini
     let isEditing = false;
+    let currentItems = [];
 
     const apiInput = document.getElementById('apiUrl');
     apiInput.value = localStorage.getItem('gsheet_crud_url') || DEFAULT_API_URL;
@@ -108,8 +112,9 @@
         const res = await fetch(url);
         const result = await res.json();
         if (!result.success) throw new Error(result.error || 'Gagal memuat data');
-        renderTable(result.data || []);
-        setStatus(`Berhasil memuat ${(result.data || []).length} data.`);
+        currentItems = result.data || [];
+        renderTable(currentItems);
+        setStatus(`Berhasil memuat ${currentItems.length} data.`);
       } catch (err) {
         setStatus('Gagal memuat data: ' + err.message);
       }
@@ -121,18 +126,56 @@
         tbody.innerHTML = '<tr><td colspan="5">Belum ada data.</td></tr>';
         return;
       }
-      tbody.innerHTML = items.map(item => `
+      tbody.innerHTML = items.map((item, index) => `
         <tr>
           <td>${escapeHtml(item.id ?? '')}</td>
           <td>${escapeHtml(item.nama ?? '')}</td>
           <td>${escapeHtml(item.kategori ?? '')}</td>
           <td>${escapeHtml(item.status ?? '')}</td>
           <td>
-            <button type="button" class="edit" onclick='startEdit(${JSON.stringify(item)})'>Edit</button>
-            <button type="button" class="danger" onclick='deleteRecord("${escapeAttr(String(item.id ?? ''))}")'>Hapus</button>
+            <button type="button" class="edit" onclick="startEditByIndex(${index})">Edit</button>
+            <button type="button" class="danger" onclick="deleteRecordByIndex(${index})">Hapus</button>
           </td>
         </tr>
       `).join('');
+    }
+
+    function startEditByIndex(index) {
+      const item = currentItems[index];
+      if (!item) return;
+      isEditing = true;
+      document.getElementById('formTitle').textContent = 'Edit Data';
+      document.getElementById('submitBtn').textContent = 'Update Data';
+      document.getElementById('recordId').value = item.id ?? '';
+      document.getElementById('recordId').disabled = true;
+      document.getElementById('nama').value = item.nama ?? '';
+      document.getElementById('kategori').value = item.kategori ?? '';
+      document.getElementById('status').value = item.status ?? 'Aktif';
+    }
+
+    async function deleteRecordByIndex(index) {
+      const item = currentItems[index];
+      const id = item ? String(item.id ?? '').trim() : '';
+      if (!id) return alert('ID data kosong, tidak bisa dihapus.');
+      if (!confirm(`Yakin ingin menghapus data dengan ID "${id}"?`)) return;
+
+      const url = getApiUrl();
+      if (!url) return;
+
+      setStatus('Menghapus data...');
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'delete', id })
+        });
+        const result = await res.json();
+        if (!result.success) throw new Error(result.error || 'Gagal menghapus');
+        await loadData();
+        setStatus(result.message || 'Data terhapus.');
+      } catch (err) {
+        setStatus('Error: ' + err.message);
+      }
     }
 
     async function handleSubmit(e) {
@@ -170,39 +213,6 @@
       }
     }
 
-    function startEdit(item) {
-      isEditing = true;
-      document.getElementById('formTitle').textContent = 'Edit Data';
-      document.getElementById('submitBtn').textContent = 'Update Data';
-      document.getElementById('recordId').value = item.id ?? '';
-      document.getElementById('recordId').disabled = true;
-      document.getElementById('nama').value = item.nama ?? '';
-      document.getElementById('kategori').value = item.kategori ?? '';
-      document.getElementById('status').value = item.status ?? 'Aktif';
-    }
-
-    async function deleteRecord(id) {
-      if (!id) return;
-      if (!confirm(`Yakin ingin menghapus data dengan ID "${id}"?`)) return;
-      const url = getApiUrl();
-      if (!url) return;
-
-      setStatus('Menghapus data...');
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'delete', id })
-        });
-        const result = await res.json();
-        if (!result.success) throw new Error(result.error || 'Gagal menghapus');
-        await loadData();
-        setStatus(result.message || 'Data terhapus.');
-      } catch (err) {
-        setStatus('Error: ' + err.message);
-      }
-    }
-
     function resetForm() {
       isEditing = false;
       document.getElementById('formTitle').textContent = 'Tambah Data Baru';
@@ -215,10 +225,6 @@
       return String(str).replace(/[&<>"']/g, m => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[m]));
-    }
-
-    function escapeAttr(str) {
-      return String(str).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
   </script>
 </body>
