@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CRUD Google Sheets (Apps Script)</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 28px auto; padding: 0 16px; background: #f8fafc; color: #0f172a; }
+    .card { background: #fff; padding: 18px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 20px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    input, select, button { padding: 9px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 14px; }
+    input { flex: 1; min-width: 150px; }
+    button { cursor: pointer; background: #2563eb; color: #fff; border: none; font-weight: 600; }
+    button:hover { background: #1d4ed8; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button.secondary { background: #64748b; }
+    button.danger { background: #dc2626; }
+    button.edit { background: #059669; }
+    table { width: 100%; border-collapse: collapse; background: #fff; }
+    th, td { border: 1px solid #e2e8f0; padding: 10px; text-align: left; }
+    th { background: #f1f5f9; }
+    .status { font-size: 13px; color: #334155; margin-bottom: 12px; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <h2>Manajemen Data Google Sheets</h2>
+
+  <div class="card">
+    <div id="statusMsg" class="status">Memuat data...</div>
+    <h3 id="formTitle" style="margin-top: 0;">Tambah Data Baru</h3>
+    <form id="crudForm" onsubmit="handleSubmit(event)">
+      <div class="row">
+        <input id="recordId" type="text" placeholder="ID (opsional, otomatis jika kosong)" />
+        <input id="nama" type="text" placeholder="Nama" required />
+        <input id="kategori" type="text" placeholder="Kategori" required />
+        <select id="status">
+          <option value="Aktif">Aktif</option>
+          <option value="Pending">Pending</option>
+          <option value="Selesai">Selesai</option>
+        </select>
+      </div>
+      <div class="row" style="margin-bottom: 0;">
+        <button type="submit" id="submitBtn">Simpan Data</button>
+        <button type="button" class="secondary" onclick="resetForm()">Reset / Batal Edit</button>
+        <button type="button" class="secondary" onclick="loadData()">Refresh Data</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top: 0;">Daftar Data</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nama</th>
+          <th>Kategori</th>
+          <th>Status</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody">
+        <tr><td colspan="5">Memuat data...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    let isEditing = false;
+
+    document.addEventListener('DOMContentLoaded', loadData);
+
+    function setStatus(msg) {
+      document.getElementById('statusMsg').textContent = msg;
+    }
+
+    function setBusy(busy) {
+      document.getElementById('submitBtn').disabled = busy;
+    }
+
+    function loadData() {
+      setStatus('Memuat data dari Google Sheets...');
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!res.success) {
+            setStatus('Gagal memuat: ' + res.error);
+            return;
+          }
+          renderTable(res.data || []);
+          setStatus(`Berhasil memuat ${(res.data || []).length} data.`);
+        })
+        .withFailureHandler(err => {
+          setStatus('Error: ' + err.message);
+        })
+        .getRecords();
+    }
+
+    function renderTable(items) {
+      const tbody = document.getElementById('tableBody');
+      if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="5">Belum ada data.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = items.map(item => `
+        <tr>
+          <td>${escapeHtml(item.id ?? '')}</td>
+          <td>${escapeHtml(item.nama ?? '')}</td>
+          <td>${escapeHtml(item.kategori ?? '')}</td>
+          <td>${escapeHtml(item.status ?? '')}</td>
+          <td>
+            <button class="edit" onclick='startEdit(${JSON.stringify(item)})'>Edit</button>
+            <button class="danger" onclick='deleteRecord("${escapeAttr(String(item.id ?? ''))}")'>Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function handleSubmit(e) {
+      e.preventDefault();
+      setBusy(true);
+
+      const formData = {
+        id: document.getElementById('recordId').value.trim(),
+        nama: document.getElementById('nama').value.trim(),
+        kategori: document.getElementById('kategori').value.trim(),
+        status: document.getElementById('status').value
+      };
+
+      const runner = google.script.run
+        .withSuccessHandler(res => {
+          setBusy(false);
+          if (!res.success) {
+            setStatus('Gagal menyimpan: ' + res.error);
+            return;
+          }
+          resetForm();
+          loadData();
+          setStatus(res.message || 'Berhasil.');
+        })
+        .withFailureHandler(err => {
+          setBusy(false);
+          setStatus('Error: ' + err.message);
+        });
+
+      if (isEditing) {
+        setStatus('Memperbarui data...');
+        runner.updateRecord(formData);
+      } else {
+        setStatus('Menyimpan data baru...');
+        runner.createRecord(formData);
+      }
+    }
+
+    function startEdit(item) {
+      isEditing = true;
+      document.getElementById('formTitle').textContent = 'Edit Data';
+      document.getElementById('submitBtn').textContent = 'Update Data';
+      document.getElementById('recordId').value = item.id ?? '';
+      document.getElementById('recordId').disabled = true;
+      document.getElementById('nama').value = item.nama ?? '';
+      document.getElementById('kategori').value = item.kategori ?? '';
+      document.getElementById('status').value = item.status ?? 'Aktif';
+    }
+
+    function deleteRecord(id) {
+      if (!id) return alert('ID data kosong.');
+      if (!confirm(`Yakin ingin menghapus data dengan ID "${id}"?`)) return;
+
+      setStatus('Menghapus data...');
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!res.success) {
+            setStatus('Gagal menghapus: ' + res.error);
+            return;
+          }
+          loadData();
+          setStatus(res.message || 'Data terhapus.');
+        })
+        .withFailureHandler(err => {
+          setStatus('Error: ' + err.message);
+        })
+        .deleteRecord(id);
+    }
+
+    function resetForm() {
+      isEditing = false;
+      document.getElementById('formTitle').textContent = 'Tambah Data Baru';
+      document.getElementById('submitBtn').textContent = 'Simpan Data';
+      document.getElementById('crudForm').reset();
+      document.getElementById('recordId').disabled = false;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function escapeAttr(str) {
+      return String(str).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+  </script>
+</body>
+</html>
