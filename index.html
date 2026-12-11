@@ -34,7 +34,7 @@
       <input id="apiUrl" type="text" placeholder="https://script.google.com/macros/s/.../exec" />
       <button type="button" onclick="loadData()">Muat Data</button>
     </div> -->
-    <div id="statusMsg" class="status">Masukkan Web App URL lalu klik Muat Data.</div>
+    <div id="statusMsg" class="status"></div>
   </div>
  
   <div class="card">
@@ -122,6 +122,8 @@
         setStatus('Gagal memuat data: ' + err.message);
       }
     }
+
+    loadData();
 
     function renderTable(items) {
       const tbody = document.getElementById('tableBody');
