@@ -99,7 +99,8 @@
     }
 
     async function loadData() {
-      const url = getApiUrl();
+      // const url = getApiUrl();
+      const url = DEFAULT_API_URL;
       if (!url) return;
       setStatus('Memuat data dari Google Sheets...');
       try {
