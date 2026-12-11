@@ -72,7 +72,8 @@
     let isEditing = false;
     let currentItems = [];
 
-    const apiInput = document.getElementById('apiUrl');
+    const apiInput = DEFAULT_API_URL;
+    //const apiInput = document.getElementById('apiUrl');
     apiInput.value = localStorage.getItem('gsheet_crud_url') || DEFAULT_API_URL;
     if (apiInput.value) {
       document.addEventListener('DOMContentLoaded', loadData);
