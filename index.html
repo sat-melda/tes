@@ -28,15 +28,7 @@
 <body>
   <h2>Manajemen Data User (Google Sheets)</h2>
 
-  <div class="card">
-    <label for="apiUrl"><strong>Apps Script Web App URL:</strong></label>
-    <div class="row" style="margin-top: 6px; margin-bottom: 0;">
-      <input id="apiUrl" type="text" placeholder="https://script.google.com/macros/s/.../exec" />
-      <button type="button" onclick="loadData()">Muat Data</button>
-    </div>
-    <div id="statusMsg" class="status">Masukkan Web App URL lalu klik Muat Data.</div>
-  </div>
-
+ 
   <div class="card">
     <h3 id="formTitle" style="margin-top: 0;">Tambah Data Baru</h3>
     <form id="crudForm" onsubmit="handleSubmit(event)">
